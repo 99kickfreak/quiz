@@ -172,9 +172,9 @@ button:disabled {
 
   <section id="intro">
 
-    <div class="preview">SANDBOX PREVIEW</div>
+    <div class="preview">SNEAKER CHALLENGE</div>
 
-    <h1>UNLOCK<br>
+    <h1>CHALLENGE<br>
       <span class="accent">₹400 OFF</span>
     </h1>
 
@@ -192,7 +192,7 @@ button:disabled {
       • Minimum eligible order: ₹2,000<br>
       • Cannot be combined with other coupons<br>
       • No purchase required to attempt<br>
-      • Owner-only test — no live rewards
+      • Preview only — live rewards not active
     </div>
 
   </section>
@@ -494,15 +494,16 @@ function showResult(data) {
       );
 
       $("resultText").textContent =
-        "Your ₹400 sandbox reward has been assigned. " +
+        "Congratulations! Your ₹400 preview reward " +
+        "has been assigned. " +
         "Minimum eligible order: ₹2,000. " +
-        "This is a test reward only.";
+        "Valid for test checkout only.";
 
     } else {
 
       $("resultText").textContent =
         "Congratulations! You answered all five " +
-        "questions correctly. Sandbox rewards " +
+        "questions correctly. Preview rewards " +
         "are currently unavailable.";
 
     }
