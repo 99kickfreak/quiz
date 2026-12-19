@@ -1,8 +1,361 @@
-<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>99KICKFREAK | Sneaker Challenge</title><style>*{box-sizing:border-box}body{margin:0;background:#090909;color:white;font-family:Arial,sans-serif;min-height:100vh;display:grid;place-items:center;padding:20px}.container{width:100%;max-width:520px;background:#141414;border:1px solid #303030;border-radius:24px;padding:30px;box-shadow:0 0 60px #baff0010}.brand{color:#c5ff38;font-size:24px;font-weight:900;letter-spacing:2px;text-align:center}h1{font-size:clamp(36px,9vw,58px);line-height:1;text-align:center;margin:30px 0 15px}.reward,#counter{color:#c5ff38}p{color:#aaa;line-height:1.6;text-align:center}button{width:100%;border:none;padding:17px;border-radius:12px;font-size:16px;font-weight:bold;cursor:pointer}.primary{background:#c5ff38;color:#000;margin-top:20px}.option{background:#222;border:1px solid #444;color:white;text-align:left;margin:7px 0}.option.selected,.option:hover{border-color:#c5ff38;color:#c5ff38}button:disabled{opacity:.4;cursor:not-allowed}.progress{background:#333;height:7px;border-radius:10px;overflow:hidden;margin:20px 0}#bar{background:#c5ff38;height:100%;width:20%;transition:width .3s}.terms{font-size:12px;margin-top:25px}.hidden{display:none}#question{font-size:24px;line-height:1.4}.preview{text-align:center;font-size:11px;letter-spacing:2px;color:#aaa;margin-top:20px}</style></head><body><div class="container"><div class="brand">99KICKFREAK</div><div class="preview">CAMPAIGN PREVIEW · OWNER TEST</div><section id="intro"><h1>UNLOCK<br><span class="reward">₹400 OFF</span></h1><p>Think you know sneakers?<br>Take the 99KICKFREAK challenge.</p><p>5 Questions • 5 Correct Answers<br>10 single-use rewards planned</p><button id="start" class="primary">START CHALLENGE</button><p class="terms">Minimum order ₹2,000.<br>One coupon per order. No stacking.<br>No purchase required to attempt.<br>Sandbox only — campaign rewards inactive.</p></section><section id="quiz" class="hidden"><div class="progress"><div id="bar"></div></div><div id="counter"></div><h2 id="question"></h2><div id="options"></div><button id="next" class="primary" disabled>NEXT QUESTION</button></section><section id="result" class="hidden"><h1 id="resultTitle"></h1><p id="resultText"></p><button class="primary" onclick="location.href='/'">EXPLORE COLLECTION</button><button class="option" onclick="location.reload()">TRY AGAIN</button></section><p id="status" role="status"></p></div><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script>
-const db=supabase.createClient("https://bdnzyeuurlsmtvguauhx.supabase.co","sb_publishable__bviNFXnruGKSCOy7fJaDQ_YqDoTtha");
-const $=id=>document.getElementById(id);let questions=[],answers=[],current=0,selected=null,session_id=null,busy=false;
-async function call(body){const {data,error}=await db.functions.invoke("quiz-reward",{body});if(error){let msg=error.message;try{msg=(await error.context.json()).error||msg;}catch{}throw Error(msg);}if(!data?.success||data.mode!=="TEST")throw Error("Invalid sandbox response");return data;}
-$("start").onclick=async()=>{if(busy)return;busy=true;$("start").disabled=true;$("status").textContent="Starting test quiz…";try{const {data:{user}}=await db.auth.getUser();if(user?.id!=="da7ec534-cba5-4714-b0e1-0d48ddb38f72")throw Error("Log in as owner on the main website first.");const d=await call({action:"start"});if(!Array.isArray(d.questions)||d.questions.length!==5||!d.questions.every(q=>typeof q.question==="string"&&Array.isArray(q.options)&&q.options.length===4))throw Error("Invalid questions");questions=d.questions;session_id=d.session_id;$("intro").classList.add("hidden");$("quiz").classList.remove("hidden");$("status").textContent="";show();}catch(e){$("status").textContent=e.message;}finally{busy=false;$("start").disabled=false;}};
-function show(){selected=null;const q=questions[current];$("counter").textContent=`QUESTION ${current+1} OF 5`;$("bar").style.width=`${(current+1)*20}%`;$("question").textContent=q.question;$("options").replaceChildren();q.options.forEach((o,i)=>{const b=document.createElement("button");b.className="option";b.textContent=o;b.onclick=()=>{if(busy)return;selected=i;document.querySelectorAll("#options button").forEach(x=>x.classList.remove("selected"));b.classList.add("selected");$("next").disabled=false;};$("options").append(b);});$("next").disabled=true;$("next").textContent=current===4?"FINISH CHALLENGE":"NEXT QUESTION";}
-$("next").onclick=async()=>{if(busy||selected===null)return;answers[current]=selected;if(current<4){current++;show();return;}busy=true;$("next").disabled=true;$("status").textContent="Checking answers…";try{const d=await call({action:"submit",session_id,answers});const won=d.score===5&&d.reward_available===true&&d.coupon==="VIP400SANDBOX"&&d.session_id===session_id;if(won)sessionStorage.setItem("99kickfreak-sandbox-reward",JSON.stringify({coupon:d.coupon,session_id}));$("resultTitle").textContent=won?"🎉 CONGRATULATIONS!":`${d.score}/5`;$("resultText").textContent=won?"Sandbox ₹400 coupon earned. It will apply to an eligible test bag of ₹2,000 or more.":d.score===5?"Perfect score. No sandbox reward available.":"You need all five correct answers to qualify.";$("quiz").classList.add("hidden");$("result").classList.remove("hidden");$("status").textContent="";}catch(e){$("status").textContent=e.message;$("next").disabled=false;}finally{busy=false;}};
-</script></body></html>
+
+import { createClient } from "npm:@supabase/supabase-js@2";
+
+const OWNER = "da7ec534-cba5-4714-b0e1-0d48ddb38f72";
+
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "https://99kickfreak.github.io",
+  "Access-Control-Allow-Headers":
+    "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Content-Type": "application/json",
+  "Cache-Control": "no-store"
+};
+
+const questionBank = [
+  {
+    question: "Where do you wear shoes?",
+    options: ["Hands", "Feet", "Head", "Neck"],
+    answer: 1
+  },
+  {
+    question: "How many shoes make a pair?",
+    options: ["1", "2", "3", "4"],
+    answer: 1
+  },
+  {
+    question: "What is used to tie sneakers?",
+    options: ["Belt", "Laces", "Chain", "Tape"],
+    answer: 1
+  },
+  {
+    question: "What does UK 8 represent?",
+    options: ["Colour", "Weight", "Shoe size", "Brand"],
+    answer: 2
+  },
+  {
+    question: "What does 99KICKFREAK sell?",
+    options: ["Phones", "Watches", "Shoes", "Bags"],
+    answer: 2
+  }
+];
+
+function json(data: unknown, status = 200) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: corsHeaders
+  });
+}
+
+function shuffle<T>(array: T[]): T[] {
+  const result = [...array];
+
+  for (let i = result.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+
+    [result[i], result[j]] = [
+      result[j], result[i]
+    ];
+  }
+
+  return result;
+}
+
+function generateQuestions() {
+  return shuffle(questionBank).map(q => {
+    const correct = q.options[q.answer];
+    const options = shuffle(q.options);
+
+    return {
+      question: q.question,
+      options,
+      answer: options.indexOf(correct)
+    };
+  });
+}
+
+Deno.serve(async req => {
+
+  if (req.method === "OPTIONS") {
+    return new Response(null, {
+      status: 204,
+      headers: corsHeaders
+    });
+  }
+
+  if (req.method !== "POST") {
+    return json({ error: "Method not allowed" }, 405);
+  }
+
+  try {
+
+    const db = createClient(
+      Deno.env.get("SUPABASE_URL")!,
+      Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
+      {
+        auth: {
+          persistSession: false,
+          autoRefreshToken: false
+        }
+      }
+    );
+
+    const token = req.headers
+      .get("Authorization")
+      ?.replace(/^Bearer\s+/i, "");
+
+    if (!token) {
+      return json({
+        error: "Owner login required"
+      }, 401);
+    }
+
+    const {
+      data: { user },
+      error: authError
+    } = await db.auth.getUser(token);
+
+    if (authError || !user || user.id !== OWNER) {
+      return json({
+        error: "Owner login required"
+      }, 403);
+    }
+
+    const body = await req.json();
+
+    // START QUIZ
+
+    if (body.action === "start") {
+
+      const { data: allowed, error: rateError } =
+        await db.rpc("check_quiz_rate_limit", {
+          p_client_key: "sandbox:" + user.id
+        });
+
+      if (rateError) {
+        return json({
+          error: "Unable to start challenge"
+        }, 503);
+      }
+
+      if (allowed !== true) {
+        return json({
+          error: "Too many attempts. Try again later."
+        }, 429);
+      }
+
+      const questions = generateQuestions();
+
+      const { data: session, error } = await db
+        .from("quiz_sessions")
+        .insert({
+          questions,
+          completed: false
+        })
+        .select("id, expires_at")
+        .single();
+
+      if (error || !session) {
+        return json({
+          error: "Could not create quiz session"
+        }, 500);
+      }
+
+      return json({
+        success: true,
+        mode: "TEST",
+        session_id: session.id,
+        expires_at: session.expires_at,
+        questions: questions.map(q => ({
+          question: q.question,
+          options: q.options
+        }))
+      });
+    }
+
+    // SUBMIT QUIZ
+
+    if (body.action === "submit") {
+
+      const sessionId = body.session_id;
+
+      const uuidPattern =
+        /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+      if (
+        typeof sessionId !== "string" ||
+        !uuidPattern.test(sessionId)
+      ) {
+        return json({
+          error: "Invalid quiz session"
+        }, 400);
+      }
+
+      const { data: session, error } = await db
+        .from("quiz_sessions")
+        .select("*")
+        .eq("id", sessionId)
+        .single();
+
+      if (error || !session) {
+        return json({
+          error: "Quiz session not found"
+        }, 404);
+      }
+
+      let score = session.score;
+
+      if (!session.completed) {
+
+        if (
+          new Date(session.expires_at).getTime()
+          <= Date.now()
+        ) {
+          return json({
+            error: "Quiz expired. Start again."
+          }, 400);
+        }
+
+        const answers = body.answers;
+
+        if (
+          !Array.isArray(answers) ||
+          answers.length !== 5 ||
+          !answers.every(
+            a => Number.isInteger(a) && a >= 0 && a <= 3
+          )
+        ) {
+          return json({
+            error: "Invalid answers"
+          }, 400);
+        }
+
+        if (
+          !Array.isArray(session.questions) ||
+          session.questions.length !== 5
+        ) {
+          return json({
+            error: "Invalid stored quiz"
+          }, 500);
+        }
+
+        score = session.questions.reduce(
+          (sum: number, q: { answer: number }, i: number) =>
+            sum + (answers[i] === q.answer ? 1 : 0),
+          0
+        );
+
+        const { data: updated, error: updateError } =
+          await db
+            .from("quiz_sessions")
+            .update({
+              score,
+              completed: true
+            })
+            .eq("id", sessionId)
+            .eq("completed", false)
+            .gt("expires_at", new Date().toISOString())
+            .select("score")
+            .maybeSingle();
+
+        if (updateError) {
+          return json({
+            error: "Could not save result"
+          }, 500);
+        }
+
+        if (!updated) {
+
+          const { data: existing } = await db
+            .from("quiz_sessions")
+            .select("score, completed")
+            .eq("id", sessionId)
+            .single();
+
+          if (!existing?.completed) {
+            return json({
+              error: "Quiz expired or unavailable"
+            }, 409);
+          }
+
+          score = existing.score;
+
+        } else {
+          score = updated.score;
+        }
+      }
+
+      // FAILED CHALLENGE
+
+      if (score !== 5) {
+        return json({
+          success: true,
+          mode: "TEST",
+          score,
+          qualified: false,
+          reward_available: false
+        });
+      }
+
+      // SANDBOX ISOLATION
+
+      const { data: activeCoupons, error: couponError } =
+        await db
+          .from("coupons")
+          .select("code")
+          .like("code", "VIP400%")
+          .neq("code", "VIP400SANDBOX")
+          .eq("is_active", true)
+          .limit(1);
+
+      if (couponError || activeCoupons?.length) {
+        return json({
+          error: "Sandbox isolation check failed"
+        }, 503);
+      }
+
+      // ALLOCATE TEST REWARD
+
+      const { data: coupon, error: rewardError } =
+        await db.rpc("allocate_quiz_reward", {
+          p_session_id: sessionId
+        });
+
+      if (rewardError) {
+        return json({
+          error: "Reward temporarily unavailable"
+        }, 503);
+      }
+
+      if (coupon && coupon !== "VIP400SANDBOX") {
+        return json({
+          error: "Unexpected sandbox reward"
+        }, 503);
+      }
+
+      return json({
+        success: true,
+        mode: "TEST",
+        score: 5,
+        qualified: true,
+        reward_available: Boolean(coupon),
+        coupon: coupon || null,
+        discount: coupon ? 400 : 0,
+        minimum_order: 2000,
+        session_id: sessionId
+      });
+    }
+
+    return json({
+      error: "Invalid action"
+    }, 400);
+
+  } catch (error) {
+
+    console.error(error);
+
+    return json({
+      error: "Something went wrong. Please try again."
+    }, 500);
+  }
+});
